@@ -1,0 +1,93 @@
+CONTEXT PROMPT FOR ANTIGRAVITY
+==============================
+Copy everything below the line into Antigravity as your first message, then
+attach / open this repo folder (subjective-vote-resolver) in the workspace.
+
+------------------------------------------------------------------------------
+
+You are my coding agent. I am submitting a standalone GenLayer "Intelligent
+Contract" primitive to the GenLayer Foundation portal (Builder track,
+contribution type "Intelligent Contracts", scored 0-300). Read this whole
+message before doing anything, then follow the step plan at the end.
+
+## What GenLayer is (so you judge my code correctly)
+GenLayer is a Layer-1 blockchain that puts AI at the consensus layer. Validators
+each run an LLM and act as a decentralized jury that votes to converge on a
+single result, even for SUBJECTIVE decisions. Contracts ("Intelligent
+Contracts") are written in PYTHON (not Solidity) as a class named `Contract`
+that inherits `gl.Contract`. They can run non-deterministic work (LLM calls, web
+reads) inside inner functions, and agreement is enforced by the "Equivalence
+Principle" / a custom validator, NOT by results being byte-identical.
+
+## What the portal rewards (and what gets rejected)
+ACCEPTED: a standalone contract-primitive (no frontend) with (1) real GenLayer
+consensus logic, (2) clear state design, (3) a validator that checks the MEANING
+of the result, not its format, and (4) a reusable use case beyond a one-off demo,
+plus readable source + README + tests.
+REJECTED: hello-world, simple storage, thin LLM wrappers, format-only validators
+(checking JSON keys instead of the decision), boilerplate forks, generic
+"AI decides X" demos, and anything with a frontend (that belongs in "Projects").
+
+## The primitive in this repo: SubjectiveVoteResolver
+Given a subjective QUESTION and 2-8 named SIDES each with a written ARGUMENT, an
+LLM jury elects the most persuasive side (or TIE) with a margin 0-100. The custom
+validator (`gl.vm.run_nondet_unsafe(leader_fn, validator_fn)`) agrees ONLY if a
+validator's own independent ruling elects the SAME winning side AND lands in the
+SAME margin band (narrow/clear/decisive) - i.e. consensus on the MEANING of the
+verdict, not on JSON shape. State: `cases: TreeMap[str, Case]`, with
+`@allow_storage @dataclass` structs `Case/Side/Verdict`, a `resolved` lifecycle
+flag, and `bigint` for the stored margin.
+
+Files:
+- contracts/subjective_vote_resolver.py   (the contract)
+- tests/test_subjective_vote_resolver.py  (gltest suite, mocks the LLM)
+- README.md                               (purpose, API, consensus explanation)
+
+## HARD RULES you must never break when editing the contract
+1. Line 1 MUST be `# v0.2.16`; line 2 the `# { "Depends": ... }` comment;
+   line 3 `from genlayer import *`. Do not insert comments between them.
+2. Only `from genlayer import *`. Never `import genlayer` / `import genlayer as gl`.
+3. The FILE MUST BE PURE ASCII everywhere, including comments. A single non-ASCII
+   char (em-dash, curly quote, arrow, accented letter) breaks schema loading with
+   "Could not load contract schema". Keep non-ASCII notes in the README only.
+4. Persisted numbers MUST be `bigint` (never `int`/`u256`). Storage uses
+   `TreeMap`/`DynArray` with `TreeMap` keys always `str`. Custom storage structs
+   MUST be `@allow_storage @dataclass`.
+5. Every `gl.nondet.*` call MUST be inside an inner function invoked through
+   `gl.eq_principle.*` or `gl.vm.run_nondet_unsafe`. Inner functions must NOT
+   touch `self`/storage - capture plain values into locals first.
+6. The class MUST be named `Contract` and inherit `gl.Contract`.
+7. Do NOT weaken the validator into a format check. Two jurors that reach
+   different winners must never both pass.
+
+## Your step plan (do these in order, pausing for me where noted)
+1. Run the ASCII scan on the contract and confirm zero non-ASCII lines:
+   `python3 -c 'import sys
+   for i,l in enumerate(open(sys.argv[1],encoding="utf-8"),1):
+       bad=[c for c in l if ord(c)>127]
+       if bad: print(f"Line {i}: {bad!r}  {l.strip()}")' contracts/subjective_vote_resolver.py`
+2. Create a Python venv, `pip install -r requirements-dev.txt`, and run
+   `gltest tests/`. Report results. If any test fails, fix the CONTRACT or TEST
+   without violating the hard rules, and re-run until green.
+3. Review contracts/subjective_vote_resolver.py against the "ACCEPTED vs
+   REJECTED" criteria above and tell me, honestly, whether the validator checks
+   meaning (not format) and whether the state design is sound. Suggest concrete
+   improvements but DO NOT over-engineer or add a frontend.
+4. PAUSE and ask me to deploy on GenLayer Studio myself:
+   - open https://studio.genlayer.com/run-debug
+   - Settings -> Reset Storage -> Confirm -> hard refresh
+   - deploy contracts/subjective_vote_resolver.py
+   - call `open_case` then `resolve`, confirm each tx shows `Result: SUCCESS`
+   Wait for me to paste back the deployed contract address / any error.
+5. If I paste an error, map it to the hard rules (e.g. "Could not load contract
+   schema" -> ASCII/R25 or import-position/R26 or struct/key type) and fix.
+6. Help me initialize a real git repo with meaningful, incremental commits (not
+   one squashed commit - reviewers value real commit history), and push to a new
+   public GitHub repo named `subjective-vote-resolver`.
+7. Draft my portal "Submit Contribution" text (Builder track, type "Intelligent
+   Contracts"), <= 1000 chars, covering: what the primitive does, HOW consensus /
+   the validator is used (emphasize it checks meaning not format), why it is
+   reusable beyond a demo, and that it has tests + docs. Avoid sounding like
+   "AI decides X". Give me the GitHub repo URL to paste as Evidence.
+
+Start with step 1 now.
